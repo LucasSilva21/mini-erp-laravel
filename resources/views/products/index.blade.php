@@ -28,12 +28,14 @@
                         @endforeach
                     </td>
                     <td>
-                        <a href="{{ route('products.edit', $product) }}" class="btn btn-sm btn-warning">Editar</a>
-                        <form action="{{ route('products.destroy', $product) }}" method="POST" style="display:inline;">
-                            @csrf
-                            @method('DELETE')
-                            <button class="btn btn-sm btn-danger" onclick="return confirm('Tem certeza que deseja excluir?')">Excluir</button>
-                        </form>
+                        @auth
+                            <a href="{{ route('products.edit', $product) }}" class="btn btn-sm btn-warning">Editar</a>
+                            <form action="{{ route('products.destroy', $product) }}" method="POST" style="display:inline;">
+                                @csrf
+                                @method('DELETE')
+                                <button class="btn btn-sm btn-danger" onclick="return confirm('Tem certeza que deseja excluir?')">Excluir</button>
+                            </form>
+                        @endauth
                         <form action="{{ route('cart.add', $product) }}" method="POST" style="display:inline-flex; gap: 4px;">
                             @csrf
                             @if($product->variations->isNotEmpty())
@@ -53,5 +55,7 @@
             @endforeach
         </tbody>
     </table>
-    <a href="{{ route('products.create') }}" class="btn btn-primary mb-3">Novo Produto</a>
+    @auth
+        <a href="{{ route('products.create') }}" class="btn btn-primary mb-3">Novo Produto</a>
+    @endauth
 @endsection

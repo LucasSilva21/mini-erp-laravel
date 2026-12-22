@@ -2,21 +2,30 @@
 
 namespace Database\Seeders;
 
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database.
+     * Cria o usuário administrador a partir de ADMIN_EMAIL / ADMIN_PASSWORD (.env).
+     * Sem essas variáveis, nenhum usuário é criado (não existe senha padrão).
      */
     public function run(): void
     {
-        // \App\Models\User::factory(10)->create();
+        $email = env('ADMIN_EMAIL');
+        $password = env('ADMIN_PASSWORD');
 
-        // \App\Models\User::factory()->create([
-        //     'name' => 'Test User',
-        //     'email' => 'test@example.com',
-        // ]);
+        if (! $email || ! $password) {
+            $this->command?->warn('ADMIN_EMAIL/ADMIN_PASSWORD não definidos: administrador não criado.');
+
+            return;
+        }
+
+        User::updateOrCreate(
+            ['email' => $email],
+            ['name' => 'Administrador', 'password' => Hash::make($password)],
+        );
     }
 }
