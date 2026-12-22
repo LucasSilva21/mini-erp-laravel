@@ -13,9 +13,8 @@ return new class extends Migration
     {
         Schema::create('product_variations', function (Blueprint $table) {
             $table->id();
-            $table->string('variation_name')->nullable();
+            $table->string('variation_name');
             $table->foreignId('product_id')->constrained()->onDelete('cascade');
-            $table->string('name')->nullable();
             $table->integer('stock')->default(0);
             $table->decimal('price_override', 10, 2)->nullable();
             $table->timestamps();

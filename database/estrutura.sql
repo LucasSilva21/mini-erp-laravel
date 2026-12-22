@@ -1,4 +1,4 @@
-2CREATE TABLE `coupons` (
+CREATE TABLE `coupons` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `code` varchar(255) NOT NULL,
   `discount` decimal(8,2) NOT NULL,
@@ -22,7 +22,7 @@ CREATE TABLE `products` (
 CREATE TABLE `product_variations` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `product_id` bigint unsigned NOT NULL,
-  `variation_name` varchar(255),
+  `variation_name` varchar(255) NOT NULL,
   `stock` int NOT NULL DEFAULT 0,
   `price_override` decimal(10,2) DEFAULT NULL,
   `created_at` timestamp NULL,
