@@ -15,6 +15,7 @@ use App\Support\Money;
 class CartService
 {
     private const CART = 'cart';
+
     private const COUPON = 'cart_coupon_id';
 
     public const MAX_QUANTITY = 99;

@@ -16,8 +16,7 @@ class OrderController extends Controller
     public function __construct(
         private readonly CartService $cart,
         private readonly CheckoutService $checkout,
-    ) {
-    }
+    ) {}
 
     public function store(StoreOrderRequest $request): RedirectResponse
     {

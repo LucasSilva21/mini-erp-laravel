@@ -12,9 +12,13 @@ class Order extends Model
     use HasFactory;
 
     public const PENDING = 'pending';
+
     public const PAID = 'paid';
+
     public const SHIPPED = 'shipped';
+
     public const DELIVERED = 'delivered';
+
     public const CANCELED = 'canceled';
 
     public const STATUSES = [self::PENDING, self::PAID, self::SHIPPED, self::DELIVERED, self::CANCELED];

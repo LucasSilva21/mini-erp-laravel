@@ -23,9 +23,9 @@ return new class extends Migration
             $table->json('address')->nullable();
             $table->timestamps();
         });
-        
+
     }
-    
+
     /**
      * Reverse the migrations.
      */

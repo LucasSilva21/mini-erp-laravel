@@ -13,8 +13,7 @@ final class CartSummary
         public readonly int $shippingCents,
         public readonly int $discountCents,
         public readonly ?Coupon $coupon,
-    ) {
-    }
+    ) {}
 
     public function totalCents(): int
     {

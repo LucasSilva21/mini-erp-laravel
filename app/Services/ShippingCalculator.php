@@ -11,10 +11,13 @@ namespace App\Services;
 final class ShippingCalculator
 {
     public const MIN_REDUCED = 5200;
+
     public const MAX_REDUCED = 16659;
+
     public const FREE_ABOVE = 20000;
 
     public const FEE_REDUCED = 1500;
+
     public const FEE_STANDARD = 2000;
 
     public static function forSubtotal(int $subtotalCents): int

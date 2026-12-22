@@ -13,8 +13,7 @@ final class CartLine
         public readonly ?ProductVariation $variation,
         public readonly int $quantity,
         public readonly int $unitCents,
-    ) {
-    }
+    ) {}
 
     public function name(): string
     {

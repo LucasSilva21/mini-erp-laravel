@@ -11,9 +11,7 @@ use Illuminate\Validation\Rule;
 
 class OrderWebhookController extends Controller
 {
-    public function __construct(private readonly OrderStatusService $statuses)
-    {
-    }
+    public function __construct(private readonly OrderStatusService $statuses) {}
 
     public function handle(Request $request): JsonResponse
     {
