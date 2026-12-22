@@ -2,56 +2,48 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CouponRequest;
 use App\Models\Coupon;
-use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class CouponController extends Controller
 {
-    public function index()
+    public function index(): View
     {
-        $coupons = Coupon::all();
+        $coupons = Coupon::orderByDesc('expires_at')->orderBy('code')->paginate(15);
+
         return view('coupons.index', compact('coupons'));
     }
 
-    public function create()
+    public function create(): View
     {
         return view('coupons.create');
     }
 
-    public function store(Request $request)
+    public function store(CouponRequest $request): RedirectResponse
     {
-        $request->validate([
-            'code' => 'required|unique:coupons',
-            'discount' => 'required|numeric',
-            'min_value' => 'required|numeric',
-            'expires_at' => 'required|date',
-        ]);
+        Coupon::create($request->validated());
 
-        Coupon::create($request->all());
         return redirect()->route('coupons.index')->with('success', 'Cupom criado com sucesso.');
     }
 
-    public function edit(Coupon $coupon)
+    public function edit(Coupon $coupon): View
     {
         return view('coupons.edit', compact('coupon'));
     }
 
-    public function update(Request $request, Coupon $coupon)
+    public function update(CouponRequest $request, Coupon $coupon): RedirectResponse
     {
-        $request->validate([
-            'code' => 'required|unique:coupons,code,' . $coupon->id,
-            'discount' => 'required|numeric',
-            'min_value' => 'required|numeric',
-            'expires_at' => 'required|date',
-        ]);
+        $coupon->update($request->validated());
 
-        $coupon->update($request->all());
         return redirect()->route('coupons.index')->with('success', 'Cupom atualizado.');
     }
 
-    public function destroy(Coupon $coupon)
+    public function destroy(Coupon $coupon): RedirectResponse
     {
         $coupon->delete();
+
         return redirect()->route('coupons.index')->with('success', 'Cupom excluído.');
     }
 }

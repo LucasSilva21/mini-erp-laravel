@@ -20,7 +20,8 @@
                     <td>{{ $coupon->code }}</td>
                     <td>R$ {{ number_format($coupon->discount, 2, ',', '.') }}</td>
                     <td>R$ {{ number_format($coupon->min_value, 2, ',', '.') }}</td>
-                    <td>{{ \Carbon\Carbon::parse($coupon->expires_at)->format('d/m/Y') }}</td>
+                    <td>{{ $coupon->expires_at->format('d/m/Y') }}
+                        @unless($coupon->isValid()) <span class="badge bg-secondary">expirado</span> @endunless</td>
                     <td>
                         <a href="{{ route('coupons.edit', $coupon) }}" class="btn btn-sm btn-warning">Editar</a>
                         <form action="{{ route('coupons.destroy', $coupon) }}" method="POST" style="display:inline">
@@ -32,4 +33,6 @@
             @endforeach
         </tbody>
     </table>
+
+    {{ $coupons->links() }}
 @endsection

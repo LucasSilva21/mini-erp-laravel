@@ -2,123 +2,77 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ProductRequest;
 use App\Models\Product;
-use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class ProductController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    private const VARIATION_FIELDS = ['variation_name', 'stock', 'price_override'];
+
+    public function index(): View
     {
-        $products = Product::with('variations')->get();
+        $products = Product::with('variations')->orderBy('name')->paginate(10);
+
         return view('products.index', compact('products'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function create(): View
     {
         return view('products.create');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function store(ProductRequest $request): RedirectResponse
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'price' => 'required|numeric',
-            'variations.*.variation_name' => 'required|string|max:255',
-            'variations.*.stock' => 'required|integer|min:0',
-            'variations.*.price_override' => 'nullable|numeric',
-        ]);
-    
-        $product = Product::create([
-            'name' => $request->name,
-            'price' => $request->price,
-        ]);
-    
-        if ($request->has('variations')) {
-            foreach ($request->variations as $variation) {
-                $product->variations()->create([
-                    'variation_name' => $variation['variation_name'],
-                    'stock' => $variation['stock'],
-                    'price_override' => $variation['price_override'] ?? null,
-                ]);
+        $data = $request->validated();
+
+        DB::transaction(function () use ($data) {
+            $product = Product::create(Arr::only($data, ['name', 'price']));
+
+            foreach ($data['variations'] ?? [] as $variation) {
+                $product->variations()->create(Arr::only($variation, self::VARIATION_FIELDS));
             }
-        }
-            
+        });
+
         return redirect()->route('products.index')->with('success', 'Produto criado com sucesso!');
     }
-    
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Product $product)
+    public function edit(Product $product): View
     {
-        //
-    }
+        $product->load('variations');
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Product $product)
-    {
-        $product->load('variations'); // carrega as variações
         return view('products.edit', compact('product'));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Product $product)
+    public function update(ProductRequest $request, Product $product): RedirectResponse
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'price' => 'required|numeric',
-            'variations.*.id' => 'nullable|exists:product_variations,id',
-            'variations.*.variation_name' => 'required|string|max:255',
-            'variations.*.stock' => 'required|integer|min:0',
-            'variations.*.price_override' => 'nullable|numeric',
-        ]);
-    
-        // Atualiza o produto
-        $product->update([
-            'name' => $request->name,
-            'price' => $request->price,
-        ]);
-    
-        // Atualiza cada variação com try/catch para capturar o erro
-        foreach ($request->variations as $variationData) {
-            try {
-                if (!empty($variationData['id'])) {
-                    $variation = $product->variations()->where('id', $variationData['id'])->first();
-                    if ($variation) {
-                        unset($variationData['id']);
-                        $variation->update($variationData);
-                    }
+        $data = $request->validated();
+
+        DB::transaction(function () use ($data, $product) {
+            $product->update(Arr::only($data, ['name', 'price']));
+
+            foreach ($data['variations'] ?? [] as $variation) {
+                // Só os campos permitidos: product_id/id vindos do formulário nunca são aplicados.
+                $fields = Arr::only($variation, self::VARIATION_FIELDS);
+
+                if (! empty($variation['id'])) {
+                    $product->variations()->findOrFail($variation['id'])->update($fields);
+                } else {
+                    $product->variations()->create($fields);
                 }
-            } catch (\Exception $e) {
-                dd('Erro ao atualizar variação:', $e->getMessage(), $variationData);
             }
-        }
-    
+        });
+
         return redirect()->route('products.index')->with('success', 'Produto atualizado com sucesso!');
     }
-    
-    
-    
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Product $product)
+
+    public function destroy(Product $product): RedirectResponse
     {
         $product->delete();
+
         return redirect()->route('products.index')->with('success', 'Produto excluído com sucesso!');
     }
 }

@@ -55,6 +55,9 @@
             @endforeach
         </tbody>
     </table>
+
+    {{ $products->links() }}
+
     @auth
         <a href="{{ route('products.create') }}" class="btn btn-primary mb-3">Novo Produto</a>
     @endauth
