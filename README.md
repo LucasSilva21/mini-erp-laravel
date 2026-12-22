@@ -1,66 +1,103 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Mini ERP (Laravel)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Mini ERP em **Laravel 10** para controle de **produtos com variações e estoque**, **carrinho**, **cupons de desconto**, **cálculo de frete**, **checkout com consulta de CEP (ViaCEP)** e **webhook** de atualização de pedidos.
 
-## About Laravel
+![Testes](https://github.com/LucasSilva21/mini-erp-laravel/actions/workflows/tests.yml/badge.svg)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Funcionalidades
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Produtos e variações** (nome, preço, estoque e preço próprio por variação) — área administrativa com login.
+- **Carrinho** na sessão: escolha de variação, controle de estoque, preço sempre lido do banco.
+- **Frete** calculado no servidor:
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+  | Subtotal | Frete |
+  |---|---|
+  | R$ 52,00 a R$ 166,59 | R$ 15,00 |
+  | acima de R$ 200,00 | grátis |
+  | demais valores | R$ 20,00 |
 
-## Learning Laravel
+- **Cupons** (código, desconto fixo, valor mínimo, validade). O cupom aplicado fica na sessão, é revalidado no checkout e gravado no pedido. O desconto nunca deixa o total negativo e o cupom vale durante todo o último dia.
+- **Checkout**: e-mail e endereço validados no servidor (CEP preenchido via ViaCEP), pedido e itens gravados **em transação**, estoque baixado com lock, e-mail de confirmação para o cliente.
+- **Webhook** `POST /api/webhook/pedidos` com **assinatura HMAC-SHA256**: atualiza o status; cancelar mantém o pedido e **devolve o estoque**.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Como rodar
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+Requisitos: PHP 8.1+ (com `pdo_mysql`), Composer e MySQL.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains over 2000 video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```bash
+git clone https://github.com/LucasSilva21/mini-erp-laravel.git
+cd mini-erp-laravel
+composer install
+cp .env.example .env
+php artisan key:generate
+```
 
-## Laravel Sponsors
+Configure no `.env` o banco (`DB_*`), o administrador (`ADMIN_EMAIL`, `ADMIN_PASSWORD`) e o segredo do webhook (`WEBHOOK_SECRET`). Depois:
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the Laravel [Patreon page](https://patreon.com/taylorotwell).
+```bash
+php artisan migrate --seed     # cria as tabelas e o usuário administrador
+php artisan serve              # http://localhost:8000
+```
 
-### Premium Partners
+> Alternativa às migrations: importar `database/estrutura.sql` no MySQL.
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Cubet Techno Labs](https://cubettech.com)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[Many](https://www.many.co.uk)**
-- **[Webdock, Fast VPS Hosting](https://www.webdock.io/en)**
-- **[DevSquad](https://devsquad.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[OP.GG](https://op.gg)**
-- **[WebReinvent](https://webreinvent.com/?utm_source=laravel&utm_medium=github&utm_campaign=patreon-sponsors)**
-- **[Lendio](https://lendio.com)**
+- Vitrine, carrinho e checkout são públicos.
+- Produtos (cadastro/edição) e cupons ficam atrás do login em `/login`.
 
-## Contributing
+## Webhook de pedidos
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+`POST /api/webhook/pedidos` — corpo JSON com `id` (pedido) e `status`: `pending`, `paid`, `shipped`, `delivered` ou `canceled` (`cancelado` também é aceito).
 
-## Code of Conduct
+O cabeçalho `X-Signature` deve conter o HMAC-SHA256 (hex) do **corpo bruto** usando `WEBHOOK_SECRET`:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+BODY='{"id":1,"status":"paid"}'
+SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | awk '{print $NF}')
 
-## Security Vulnerabilities
+curl -X POST http://localhost:8000/api/webhook/pedidos \
+     -H "Content-Type: application/json" -H "X-Signature: $SIG" -d "$BODY"
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+| Resposta | Quando |
+|---|---|
+| 200 | status atualizado (cancelar é idempotente) |
+| 401 | assinatura ausente ou inválida |
+| 409 | pedido já cancelado não pode mudar de status |
+| 422 | `id` inexistente ou `status` fora da lista |
+| 503 | `WEBHOOK_SECRET` não configurado (a rota fica fechada) |
 
-## License
+## Testes e qualidade
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+vendor/bin/phpunit        # 85 testes (SQLite em memória, não precisa de MySQL)
+vendor/bin/pint --test    # estilo (PSR-12)
+```
+
+Os testes cobrem frete por faixa, cupom (último dia, mínimo, teto), carrinho e estoque, checkout (transação, rollback, e-mail), webhook (assinatura, cancelamento), autenticação e CRUD. A pipeline do GitHub Actions roda Pint e PHPUnit a cada push.
+
+## Estrutura
+
+```
+app/
+├── Http/Controllers/      # finos: validam (FormRequest), chamam um serviço e respondem
+├── Http/Requests/         # AddToCartRequest, StoreOrderRequest, ProductRequest, CouponRequest
+├── Http/Middleware/       # VerifyWebhookSignature
+├── Services/
+│   ├── Cart/              # CartService (sessão), CartSummary, CartLine
+│   ├── ShippingCalculator # regra de frete
+│   ├── CheckoutService    # pedido + estoque em transação
+│   └── OrderStatusService # status/cancelamento
+├── Models/                # Product, ProductVariation, Coupon, Order, OrderItem
+└── Support/Money          # centavos <-> decimal/"R$ 1,00"
+```
+
+## Decisões
+
+- **Dinheiro em centavos (inteiros)** dentro da aplicação, sem `float` nos cálculos.
+- **O servidor decide os valores**: preço, frete, desconto e total são recalculados do banco no checkout; nada vem do formulário.
+- **Pedido guarda um retrato da compra** (`order_items` com nome e preço da época).
+- **Webhook fail-closed**: sem segredo configurado, ninguém consegue chamar.
+
+## Próximos passos
+
+Atualizar para uma versão atual do Laravel/PHP (Laravel 10 e PHP 8.1 já saíram de suporte), cupom percentual, remoção de variações na edição, painel de pedidos e Docker/Sail.
