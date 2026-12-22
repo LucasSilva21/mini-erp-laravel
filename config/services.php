@@ -31,4 +31,9 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Segredo compartilhado para assinar (HMAC-SHA256) as chamadas do webhook de pedidos.
+    'orders_webhook' => [
+        'secret' => env('WEBHOOK_SECRET'),
+    ],
+
 ];

@@ -5,7 +5,6 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CouponController;
 use App\Http\Controllers\OrderController;
-use App\Http\Controllers\OrderWebhookController;
 
 /*
 |--------------------------------------------------------------------------
@@ -31,13 +30,9 @@ Route::post('/cart/coupon', [CartController::class, 'applyCoupon'])->name('cart.
 
 Route::post('/cart/coupon/remove', [CartController::class, 'removeCoupon'])->name('cart.coupon.remove');
 
-Route::post('/webhook/pedidos', [OrderWebhookController::class, 'handle']);
-
 Route::resource('coupons', CouponController::class);
 
 Route::post('/finalizar-pedido', [OrderController::class, 'store'])->name('orders.store');
-
-Route::post('/webhook/pedidos', [OrderWebhookController::class, 'handle']);
 
 Route::get('/', function () {
     return view('home');
