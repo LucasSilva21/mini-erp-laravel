@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class ProductVariation extends Model
 {
+    use HasFactory;
+
     protected $fillable = ['product_id', 'variation_name', 'stock', 'price_override'];
 
     public function product()

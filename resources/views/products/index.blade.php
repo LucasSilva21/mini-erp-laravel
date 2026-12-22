@@ -36,7 +36,16 @@
                         </form>
                         <form action="{{ route('cart.add', $product) }}" method="POST" style="display:inline-flex; gap: 4px;">
                             @csrf
-                            <input type="number" name="quantity" value="1" min="1" style="width: 60px;" class="form-control form-control-sm">
+                            @if($product->variations->isNotEmpty())
+                                <select name="variation_id" class="form-select form-select-sm" style="width: auto;" required>
+                                    @foreach($product->variations as $variation)
+                                        <option value="{{ $variation->id }}" @disabled($variation->stock < 1)>
+                                            {{ $variation->variation_name }} ({{ $variation->stock }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            @endif
+                            <input type="number" name="quantity" value="1" min="1" max="99" style="width: 70px;" class="form-control form-control-sm">
                             <button class="btn btn-sm btn-success">Comprar</button>
                         </form>
                     </td>

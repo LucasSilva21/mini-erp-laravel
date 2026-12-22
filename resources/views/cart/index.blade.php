@@ -3,125 +3,125 @@
 @section('content')
     <h1>Carrinho</h1>
 
-    @if(session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
+    @if($summary->isEmpty())
+        <p class="text-muted">Seu carrinho está vazio.</p>
+        <a href="{{ route('products.index') }}" class="btn btn-primary">Ver produtos</a>
+    @else
+        {{-- Cupom --}}
+        @if($summary->coupon)
+            <form action="{{ route('cart.coupon.remove') }}" method="POST" class="mb-4">
+                @csrf
+                <span class="me-2">Cupom <strong>{{ $summary->coupon->code }}</strong> aplicado.</span>
+                <button class="btn btn-sm btn-outline-secondary">Remover cupom</button>
+            </form>
+        @else
+            <form action="{{ route('cart.coupon.apply') }}" method="POST" class="mb-4">
+                @csrf
+                <label for="coupon_code">Cupom de Desconto</label>
+                <div class="d-flex gap-2">
+                    <input type="text" name="coupon_code" id="coupon_code" class="form-control" placeholder="Digite o cupom" required maxlength="50">
+                    <button class="btn btn-success">Aplicar</button>
+                </div>
+            </form>
+        @endif
 
-    @if(session('error'))
-        <div class="alert alert-danger">{{ session('error') }}</div>
-    @endif
-
-    {{-- Formulário para aplicar cupom --}}
-    <form action="{{ route('cart.index') }}" method="GET" class="mb-4">
-        <label for="coupon_code">Cupom de Desconto</label>
-        <div class="d-flex gap-2">
-            <input type="text" name="coupon_code" id="coupon_code" class="form-control" placeholder="Digite o cupom" required>
-            <button class="btn btn-success">Aplicar</button>
-        </div>
-    </form>
-
-    <table class="table table-bordered">
-        <thead>
-            <tr>
-                <th>Produto</th>
-                <th>Preço</th>
-                <th>Quantidade</th>
-                <th>Total</th>
-                <th>Ações</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach ($cart as $productId => $item)
+        <table class="table table-bordered">
+            <thead>
                 <tr>
-                    <td>{{ $item['name'] }}</td>
-                    <td>R$ {{ number_format($item['price'], 2, ',', '.') }}</td>
-                    <td>{{ $item['quantity'] }}</td>
-                    <td>R$ {{ number_format($item['price'] * $item['quantity'], 2, ',', '.') }}</td>
-                    <td>
-                        <form action="{{ route('cart.remove', $productId) }}" method="POST">
-                            @csrf
-                            <button class="btn btn-sm btn-danger">Remover</button>
-                        </form>
-                    </td>
+                    <th>Produto</th>
+                    <th>Preço</th>
+                    <th>Quantidade</th>
+                    <th>Total</th>
+                    <th>Ações</th>
                 </tr>
-            @endforeach
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach ($summary->lines as $line)
+                    <tr>
+                        <td>{{ $line->name() }}</td>
+                        <td>{{ \App\Support\Money::brl($line->unitCents) }}</td>
+                        <td>{{ $line->quantity }}</td>
+                        <td>{{ \App\Support\Money::brl($line->totalCents()) }}</td>
+                        <td>
+                            <form action="{{ route('cart.remove', $line->key) }}" method="POST">
+                                @csrf
+                                <button class="btn btn-sm btn-danger">Remover</button>
+                            </form>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
 
-    <p><strong>Subtotal:</strong> R$ {{ number_format($subtotal, 2, ',', '.') }}</p>
-    <p><strong>Frete:</strong> R$ {{ number_format($frete, 2, ',', '.') }}</p>
+        <p><strong>Subtotal:</strong> {{ \App\Support\Money::brl($summary->subtotalCents) }}</p>
+        <p><strong>Frete:</strong> {{ \App\Support\Money::brl($summary->shippingCents) }}</p>
+        @if($summary->discountCents > 0)
+            <p><strong>Desconto:</strong> - {{ \App\Support\Money::brl($summary->discountCents) }}</p>
+        @endif
+        <p><strong>Total:</strong> {{ \App\Support\Money::brl($summary->totalCents()) }}</p>
 
-    @if(isset($desconto) && $desconto > 0)
-        <p><strong>Desconto:</strong> R$ {{ number_format($desconto, 2, ',', '.') }}</p>
+        <hr>
+
+        <h4>Finalizar pedido</h4>
+        <form action="{{ route('orders.store') }}" method="POST" class="mb-5">
+            @csrf
+            <div class="mb-3">
+                <label for="email">E-mail para confirmação</label>
+                <input type="email" name="email" id="email" class="form-control" value="{{ old('email') }}" required>
+            </div>
+            <div class="mb-3">
+                <label for="cep">CEP</label>
+                <input type="text" name="cep" id="cep" class="form-control" maxlength="9" placeholder="00000-000" value="{{ old('cep') }}" required>
+            </div>
+            <div class="mb-3">
+                <label for="rua">Rua</label>
+                <input type="text" name="rua" id="rua" class="form-control" value="{{ old('rua') }}" required>
+            </div>
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <label for="numero">Número</label>
+                    <input type="text" name="numero" id="numero" class="form-control" maxlength="20" value="{{ old('numero') }}" required>
+                </div>
+                <div class="col-md-9 mb-3">
+                    <label for="bairro">Bairro</label>
+                    <input type="text" name="bairro" id="bairro" class="form-control" value="{{ old('bairro') }}" required>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-9 mb-3">
+                    <label for="cidade">Cidade</label>
+                    <input type="text" name="cidade" id="cidade" class="form-control" value="{{ old('cidade') }}" required>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="uf">UF</label>
+                    <input type="text" name="uf" id="uf" class="form-control" maxlength="2" value="{{ old('uf') }}" required>
+                </div>
+            </div>
+
+            <button class="btn btn-primary">Finalizar Pedido</button>
+        </form>
+
+        <script>
+            // Preenche o endereço pelo CEP (ViaCEP). Os campos continuam editáveis e
+            // o servidor valida tudo novamente.
+            document.getElementById('cep').addEventListener('blur', function () {
+                const cep = this.value.replace(/\D/g, '');
+                if (cep.length !== 8) return;
+
+                fetch(`https://viacep.com.br/ws/${cep}/json/`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.erro) {
+                            alert('CEP não encontrado!');
+                            return;
+                        }
+                        document.getElementById('rua').value = data.logradouro;
+                        document.getElementById('bairro').value = data.bairro;
+                        document.getElementById('cidade').value = data.localidade;
+                        document.getElementById('uf').value = data.uf;
+                    })
+                    .catch(() => alert('Erro ao consultar o CEP.'));
+            });
+        </script>
     @endif
-
-    <p><strong>Total:</strong> R$ {{ number_format($total, 2, ',', '.') }}</p>
-
-    <hr>
-
-    <h4>Endereço de Entrega</h4>
-    <div class="mb-3">
-        <label>CEP</label>
-        <input type="text" id="cep" class="form-control" maxlength="9" placeholder="00000-000">
-    </div>
-    <div class="mb-3">
-        <label>Rua</label>
-        <input type="text" id="rua" class="form-control" readonly>
-    </div>
-    <div class="mb-3">
-        <label>Bairro</label>
-        <input type="text" id="bairro" class="form-control" readonly>
-    </div>
-    <div class="mb-3">
-        <label>Cidade</label>
-        <input type="text" id="cidade" class="form-control" readonly>
-    </div>
-    <div class="mb-3">
-        <label>UF</label>
-        <input type="text" id="uf" class="form-control" readonly>
-    </div>
-
-    {{-- Formulário para finalizar pedido --}}
-    <form action="{{ route('orders.store') }}" method="POST">
-        @csrf
-        <input type="hidden" name="cep" id="form-cep">
-        <input type="hidden" name="rua" id="form-rua">
-        <input type="hidden" name="bairro" id="form-bairro">
-        <input type="hidden" name="cidade" id="form-cidade">
-        <input type="hidden" name="uf" id="form-uf">
-
-        <button class="btn btn-primary">Finalizar Pedido</button>
-    </form>
-
-    <script>
-        document.getElementById('cep').addEventListener('blur', function () {
-            let cep = this.value.replace(/\D/g, '');
-
-            if (cep.length !== 8) return;
-
-            fetch(`https://viacep.com.br/ws/${cep}/json/`)
-                .then(response => response.json())
-                .then(data => {
-                    if (data.erro) {
-                        alert('CEP não encontrado!');
-                        return;
-                    }
-
-                    document.getElementById('rua').value = data.logradouro;
-                    document.getElementById('bairro').value = data.bairro;
-                    document.getElementById('cidade').value = data.localidade;
-                    document.getElementById('uf').value = data.uf;
-                })
-                .catch(() => alert('Erro ao consultar o CEP.'));
-        });
-
-        // Preenche os campos ocultos antes de submeter o pedido
-        document.querySelector('form[action="{{ route('orders.store') }}"]').addEventListener('submit', function () {
-            document.getElementById('form-cep').value = document.getElementById('cep').value;
-            document.getElementById('form-rua').value = document.getElementById('rua').value;
-            document.getElementById('form-bairro').value = document.getElementById('bairro').value;
-            document.getElementById('form-cidade').value = document.getElementById('cidade').value;
-            document.getElementById('form-uf').value = document.getElementById('uf').value;
-        });
-    </script>
 @endsection

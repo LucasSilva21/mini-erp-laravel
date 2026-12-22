@@ -2,29 +2,23 @@
 
 namespace App\Mail;
 
+use App\Models\Order;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
-use Illuminate\Mail\Mailables\Content;
-use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
-class OrderConfirmation extends Mailable
+class OrderConfirmation extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
-    public $order;
-    public $address;
-
-    public function __construct($order, $address)
+    public function __construct(public Order $order)
     {
-        $this->order = $order;
-        $this->address = $address;
     }
 
-    public function build()
+    public function build(): static
     {
-        return $this->subject('Confirmação do Pedido')
-                    ->view('emails.order_confirmation');
+        return $this->subject("Confirmação do Pedido #{$this->order->id}")
+            ->view('emails.order_confirmation');
     }
 }

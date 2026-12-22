@@ -2,110 +2,50 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Order;
-use Illuminate\Http\Request;
+use App\Http\Requests\StoreOrderRequest;
 use App\Mail\OrderConfirmation;
+use App\Services\Cart\CartException;
+use App\Services\Cart\CartService;
+use App\Services\CheckoutService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Session;
+use Throwable;
 
 class OrderController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        //
+    public function __construct(
+        private readonly CartService $cart,
+        private readonly CheckoutService $checkout,
+    ) {
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function store(StoreOrderRequest $request): RedirectResponse
     {
-        //
-    }
+        // Totais sempre recalculados no servidor, a partir dos preços do banco.
+        $summary = $this->cart->summary();
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    
-    public function store(Request $request)
-    {
-        $cart = session('cart', []);
-    
-        if (empty($cart)) {
+        if ($summary->isEmpty()) {
             return redirect()->route('cart.index')->with('error', 'Carrinho vazio.');
         }
-    
-        $subtotal = collect($cart)->reduce(function ($carry, $item) {
-            return $carry + ($item['price'] * $item['quantity']);
-        }, 0);
-    
-        // Frete
-        if ($subtotal >= 52 && $subtotal <= 166.59) {
-            $frete = 15.00;
-        } elseif ($subtotal > 200) {
-            $frete = 0.00;
-        } else {
-            $frete = 20.00;
+
+        try {
+            $order = $this->checkout->placeOrder($summary, $request->customer());
+        } catch (CartException $e) {
+            return redirect()->route('cart.index')->withInput()->with('error', $e->getMessage());
         }
-    
-        $total = $subtotal + $frete;
-    
-        // Salvar pedido
-        $order = Order::create([
-            'subtotal' => $subtotal,
-            'freight' => $frete,
-            'total' => $total,
-            'status' => 'pending',
-            'address' => json_encode([
-                'cep' => $request->cep,
-                'rua' => $request->rua,
-                'bairro' => $request->bairro,
-                'cidade' => $request->cidade,
-                'uf' => $request->uf,
-            ]),
-        ]);
-    
-        // Enviar e-mail
-        Mail::to('cliente@teste.com')->send(new OrderConfirmation($order, json_decode($order->address, true)));
-    
-        // Limpar carrinho
-        session()->forget('cart');
-    
-        return redirect()->route('products.index')->with('success', 'Pedido finalizado com sucesso!');
-    }
-    
-    /**
-     * Display the specified resource.
-     */
-    public function show(Order $order)
-    {
-        //
-    }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Order $order)
-    {
-        //
-    }
+        $this->cart->clear();
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Order $order)
-    {
-        //
-    }
+        try {
+            Mail::to($order->customer_email)->send(new OrderConfirmation($order));
+        } catch (Throwable $e) {
+            // O pedido já foi gravado: falha de e-mail não deve parecer falha de compra.
+            report($e);
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Order $order)
-    {
-        //
+            return redirect()->route('products.index')
+                ->with('success', "Pedido #{$order->id} finalizado! Não conseguimos enviar o e-mail de confirmação.");
+        }
+
+        return redirect()->route('products.index')->with('success', "Pedido #{$order->id} finalizado com sucesso!");
     }
 }
